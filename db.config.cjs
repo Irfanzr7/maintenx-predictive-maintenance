@@ -1,13 +1,16 @@
 // Database Configuration for Setup Script
-const { Pool, Client } = require('pg');
+require('dotenv').config();
+const { Client } = require('pg');
 
 // Database configuration from environment variables
 const config = {
   host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5433,
+  port: Number(process.env.DB_PORT) || 5432,
   user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'kurakura'
+  password: process.env.DB_PASSWORD
 };
+
+const dbName = process.env.DB_NAME || 'predictive_maintenance';
 
 // Test connection to PostgreSQL server
 async function testConnection() {
@@ -39,15 +42,16 @@ async function createDatabaseIfNotExists() {
     
     // Check if database exists
     const res = await client.query(
-      "SELECT 1 FROM pg_database WHERE datname = 'predictive_maintenance'"
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [dbName]
     );
     
     if (res.rowCount === 0) {
       // Database doesn't exist, create it
-      await client.query('CREATE DATABASE predictive_maintenance');
-      console.log('✅ Database "predictive_maintenance" created successfully');
+      await client.query(`CREATE DATABASE "${dbName.replace(/"/g, '""')}"`);
+      console.log(`✅ Database "${dbName}" created successfully`);
     } else {
-      console.log('ℹ️ Database "predictive_maintenance" already exists');
+      console.log(`ℹ️ Database "${dbName}" already exists`);
     }
     
     await client.end();
@@ -63,7 +67,7 @@ async function createDatabaseIfNotExists() {
 async function applySchema() {
   const client = new Client({
     ...config,
-    database: 'predictive_maintenance'
+    database: dbName
   });
   
   try {
@@ -95,6 +99,8 @@ async function applySchema() {
 }
 
 module.exports = {
+  config,
+  dbName,
   testConnection,
   createDatabaseIfNotExists,
   applySchema

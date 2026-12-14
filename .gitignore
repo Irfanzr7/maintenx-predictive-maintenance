@@ -31,3 +31,6 @@ public/datasets.csv
 .env
 .env.local
 .env.*.local
+
+# Extracted dataset (keep only the .zip in git)
+complete_database_setup.sql

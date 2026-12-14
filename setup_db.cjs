@@ -1,5 +1,5 @@
 // Database Setup Script
-const { testConnection, createDatabaseIfNotExists, applySchema } = require('./db.config.cjs');
+const { config, dbName, testConnection, createDatabaseIfNotExists, applySchema } = require('./db.config.cjs');
 
 async function setupDatabase() {
   console.log('🚀 Starting database setup...\n');
@@ -14,7 +14,7 @@ async function setupDatabase() {
   }
 
   // Step 2: Create database if it doesn't exist
-  console.log('\nStep 2/4: Creating predictive_maintenance database...');
+  console.log('\nStep 2/4: Creating database...');
   const dbCreated = await createDatabaseIfNotExists();
 
   if (!dbCreated) {
@@ -34,10 +34,10 @@ async function setupDatabase() {
   console.log('\nStep 4/4: Database setup completed successfully!');
   console.log('\n🎉 Your PostgreSQL database is ready for the Predictive Maintenance application!');
   console.log('\nDatabase connection details:');
-  console.log('- Host: localhost');
-  console.log('- Port: 5433');
-  console.log('- Database: predictive_maintenance');
-  console.log('- User: postgres');
+  console.log(`- Host: ${config.host}`);
+  console.log(`- Port: ${config.port}`);
+  console.log(`- Database: ${dbName}`);
+  console.log(`- User: ${config.user}`);
 }
 
 // Run the setup
