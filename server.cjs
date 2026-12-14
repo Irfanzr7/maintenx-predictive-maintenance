@@ -13,10 +13,10 @@ app.use(express.json());
 // Database configuration
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5433,
+  port: Number(process.env.DB_PORT) || 5432,
   database: process.env.DB_NAME || 'predictive_maintenance',
   user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'kurakura',
+  password: process.env.DB_PASSWORD,
   max: 20,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
@@ -84,6 +84,25 @@ app.get('/api/machines', async (req, res) => {
     console.error('Error fetching machine data:', error);
     res.status(500).json({
       error: 'Failed to fetch machine data',
+      details: error.message
+    });
+  }
+});
+
+// Maintenance history: baris yang mencatat penggantian komponen atau kegagalan
+app.get('/api/maintenance-logs', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT id, datetime, machine_id, model, age, failure, error_id, component
+      FROM machine_sensor_data
+      WHERE component <> 'no_maintenance' OR failure <> 'none'
+      ORDER BY datetime DESC, id DESC
+    `);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching maintenance logs:', error);
+    res.status(500).json({
+      error: 'Failed to fetch maintenance logs',
       details: error.message
     });
   }
