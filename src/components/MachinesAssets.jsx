@@ -51,7 +51,7 @@ const MachinesAssets = ({
 
   // Get risk bar color
   const getRiskBarColor = (risk) => {
-    if (risk > 70) return "bg-rose-500";
+    if (risk > 60) return "bg-rose-500";
     if (risk > 30) return "bg-amber-500";
     return "bg-emerald-500";
   };
@@ -114,7 +114,7 @@ const MachinesAssets = ({
       </div>
 
       {/* Machines Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-6">
         {filteredByStatus.length > 0 ? (
           filteredByStatus.map((machine) => (
             <div
@@ -122,9 +122,9 @@ const MachinesAssets = ({
               onClick={() => onSelectMachine(machine)}
               className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
             >
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+              <div className="flex justify-between items-start gap-2 mb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                     <Cpu className="w-6 h-6 text-blue-600" />
                   </div>
                   <div>
@@ -135,7 +135,7 @@ const MachinesAssets = ({
                   </div>
                 </div>
 
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(machine.status)}`}>
+                <span className={`shrink-0 whitespace-nowrap px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(machine.status)}`}>
                   {machine.status}
                 </span>
               </div>
@@ -146,7 +146,7 @@ const MachinesAssets = ({
                     <Thermometer className="w-4 h-4" />
                     <span>Temperature</span>
                   </div>
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 whitespace-nowrap">
                     {machine.processTemp.toFixed(2)} K
                   </span>
                 </div>
@@ -156,7 +156,7 @@ const MachinesAssets = ({
                     <Zap className="w-4 h-4" />
                     <span>Rotation</span>
                   </div>
-                  <span className="font-medium text-slate-700">
+                  <span className="font-medium text-slate-700 whitespace-nowrap">
                     {machine.rpm.toFixed(2)} RPM
                   </span>
                 </div>
@@ -166,8 +166,8 @@ const MachinesAssets = ({
                     <AlertTriangle className="w-4 h-4" />
                     <span>Risk Level</span>
                   </div>
-                  <span className="font-medium text-slate-700">
-                    {machine.risk}%
+                  <span className="font-medium text-slate-700 whitespace-nowrap">
+                    {machine.risk === null ? "n/a" : `${machine.risk}%`}
                   </span>
                 </div>
               </div>
@@ -177,7 +177,7 @@ const MachinesAssets = ({
                 <div className="w-full bg-slate-200 rounded-full h-2">
                   <div
                     className={`${getRiskBarColor(machine.risk)} h-2 rounded-full`}
-                    style={{ width: `${machine.risk}%` }}
+                    style={{ width: `${machine.risk ?? 0}%` }}
                   ></div>
                 </div>
               </div>

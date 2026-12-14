@@ -33,6 +33,7 @@ import DashboardContent from "./components/DashboardContent";
 import MaintenanceLogs from "./components/MaintenanceLogs";
 import SettingsPage from "./components/Settings";
 import { GoogleGenAI } from "@google/genai";
+import { API_BASE_URL } from "./config";
 
 // ------------------------
 // Gemini / Google Gen AI CONFIG
@@ -124,8 +125,8 @@ const predictMachineRisk = async (machineData) => {
   try {
     const model = await loadLSTMModel();
     if (!model) {
-      console.warn("LSTM model not available, using random fallback risk");
-      return Math.floor(Math.random() * 100);
+      // Jangan pakai angka acak: lebih baik tampilkan bahwa prediksi tidak tersedia
+      return null;
     }
 
     const timeSeriesData = prepareTimeSeriesData(machineData);
@@ -150,8 +151,7 @@ const predictMachineRisk = async (machineData) => {
     return riskPercentage;
   } catch (error) {
     console.error("Error making LSTM prediction:", error);
-    // Fallback random jika terjadi error
-    return Math.floor(Math.random() * 100);
+    return null;
   }
 };
 
@@ -176,6 +176,7 @@ const processCSVDataWithPredictions = async (csvData) => {
     const pressure = parseFloat(parts[4]);
     const vibration = parseFloat(parts[5]);
     const model = parts[6];
+    const age = parseInt(parts[7], 10);
 
     if (!machineDataMap.has(machineID)) {
       machineDataMap.set(machineID, []);
@@ -188,6 +189,7 @@ const processCSVDataWithPredictions = async (csvData) => {
       pressure,
       vibration,
       model,
+      age,
     });
   }
 
@@ -219,15 +221,18 @@ const processCSVDataWithPredictions = async (csvData) => {
 
     // Prediksi risk dengan LSTM (pakai seluruh history mesin)
     const riskPercentage = await predictMachineRisk(sortedData);
-    riskSum += riskPercentage;
-    riskCount += 1;
 
     // Tentukan status berdasarkan risk
-    let status = "Normal";
-    if (riskPercentage > 60) {
-      status = "Critical";
-    } else if (riskPercentage > 30) {
-      status = "Warning";
+    let status = "Unknown";
+    if (riskPercentage !== null) {
+      riskSum += riskPercentage;
+      riskCount += 1;
+      status = "Normal";
+      if (riskPercentage > 60) {
+        status = "Critical";
+      } else if (riskPercentage > 30) {
+        status = "Warning";
+      }
     }
     if (status === "Critical") criticalCount += 1;
 
@@ -256,13 +261,14 @@ const processCSVDataWithPredictions = async (csvData) => {
       id: machines.length + 1,
       uid: machineID,
       type: latestRecord.model,
+      age: latestRecord.age,
+      lastReading: latestRecord.datetime,
       processTemp: latestRecord.pressure, // treat as K
       rpm: latestRecord.rotate,
       wear: latestRecord.vibration, // treat as tool wear
       torque: latestRecord.volt, // treat volt as torque load proxy
       status,
       risk: riskPercentage,
-      airTemp: 298 + Math.random() * 5, // just cosmetic
     });
   }
 
@@ -276,8 +282,9 @@ const processCSVDataWithPredictions = async (csvData) => {
       ? ((avgTempCurrent - avgTempPrev) / avgTempPrev) * 100
       : 0;
 
-  const avgRisk = riskCount > 0 ? riskSum / riskCount : 0;
-  const healthyScore = Math.max(0, Math.min(100, 100 - avgRisk));
+  const avgRisk = riskCount > 0 ? riskSum / riskCount : null;
+  const healthyScore =
+    avgRisk === null ? null : Math.max(0, Math.min(100, 100 - avgRisk));
 
   const stats = {
     avgTempCurrent,
@@ -293,7 +300,7 @@ const processCSVDataWithPredictions = async (csvData) => {
 const loadDatabaseDataWithPredictions = async () => {
   try {
     // Fetch machine data from backend API
-    const response = await fetch("http://localhost:3001/api/machines");
+    const response = await fetch(`${API_BASE_URL}/api/machines`);
     
     if (!response.ok) {
       throw new Error(`API request failed with status ${response.status}`);
@@ -313,7 +320,6 @@ const loadDatabaseDataWithPredictions = async () => {
         id: 1,
         uid: "1",
         type: "model3",
-        airTemp: 298.1,
         processTemp: 113.08,
         rpm: 418.5,
         torque: 42.8,
@@ -536,7 +542,7 @@ const CopilotChat = ({
   - ID: ${selectedMachine.uid}
   - Model: ${selectedMachine.type}
   - Status: ${selectedMachine.status}
-  - Risiko: ${selectedMachine.risk}%
+  - Risiko: ${selectedMachine.risk === null ? "tidak tersedia" : `${selectedMachine.risk}%`}
   - Temperatur proses: ${selectedMachine.processTemp.toFixed(2)} K
   - RPM: ${selectedMachine.rpm.toFixed(2)} RPM
   - Getaran (tool wear): ${selectedMachine.wear.toFixed(2)}
@@ -549,7 +555,9 @@ const CopilotChat = ({
   - Total mesin: ${totalMachines}
   - Rata-rata temperatur: ${dashboardStats.avgTempCurrent.toFixed(2)} K
   - Jumlah mesin critical: ${dashboardStats.criticalCount}
-  - Healthy status (model-based): ${dashboardStats.healthyScore.toFixed(0)}%`
+  - Healthy status (model-based): ${
+    dashboardStats.healthyScore === null ? "tidak tersedia" : `${dashboardStats.healthyScore.toFixed(0)}%`
+  }`
         : "Ringkasan fleet tidak tersedia.";
 
     // Daftar semua mesin untuk pertanyaan seperti "kirim semua UID"
@@ -559,7 +567,7 @@ const CopilotChat = ({
   ${machines
     .map(
       (m) =>
-        `- UID ${m.uid} | model ${m.type} | status ${m.status} | risk ${m.risk}% | temp ${m.processTemp.toFixed(
+        `- UID ${m.uid} | model ${m.type} | status ${m.status} | risk ${m.risk === null ? "n/a" : `${m.risk}%`} | temp ${m.processTemp.toFixed(
           1
         )} K | rpm ${m.rpm.toFixed(0)}`
     )
@@ -833,8 +841,8 @@ export default function App() {
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       <div
-        className={`flex-1 flex flex-col h-screen transition-all duration-300 ${
-          isChatOpen && "mr-0 md:mr-96"
+        className={`flex-1 min-w-0 flex flex-col h-screen transition-all duration-300 ${
+          isChatOpen ? "mr-0 md:mr-96" : ""
         }`}
       >
         <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-8 sticky top-0 z-10">
@@ -881,7 +889,7 @@ export default function App() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="@container flex-1 overflow-y-auto p-8">
           {activeTab === "machines" ? (
             <MachinesAssets
               machines={machines}

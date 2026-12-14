@@ -21,16 +21,16 @@ import {
 
 const StatCard = ({ title, value, trend, icon: Icon, color, trendUp }) => (
   <div className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-    <div className="flex justify-between items-start">
-      <div>
+    <div className="flex justify-between items-start gap-3">
+      <div className="min-w-0">
         <p className="text-sm font-medium text-slate-500 mb-1">{title}</p>
-        <h3 className="text-2xl font-bold text-slate-800">{value}</h3>
+        <h3 className="text-2xl font-bold text-slate-800 whitespace-nowrap">{value}</h3>
       </div>
-      <div className={`p-2 rounded-lg ${color}`}>
+      <div className={`p-2 rounded-lg shrink-0 ${color}`}>
         {Icon && <Icon className="w-5 h-5 text-white" />}
       </div>
     </div>
-    <div className="mt-4 flex items-center text-xs">
+    <div className="mt-4 flex flex-wrap items-center gap-x-2 text-xs">
       <span
         className={`font-medium ${
           trendUp ? "text-emerald-600" : "text-rose-600"
@@ -38,7 +38,7 @@ const StatCard = ({ title, value, trend, icon: Icon, color, trendUp }) => (
       >
         {trend}
       </span>
-      <span className="text-slate-400 ml-2">vs last week</span>
+      <span className="text-slate-400">vs last week</span>
     </div>
   </div>
 );
@@ -49,19 +49,21 @@ const MachineRow = ({ machine, onSelect }) => {
       ? "bg-emerald-100 text-emerald-700"
       : machine.status === "Warning"
       ? "bg-amber-100 text-amber-700"
-      : "bg-rose-100 text-rose-700";
+      : machine.status === "Critical"
+      ? "bg-rose-100 text-rose-700"
+      : "bg-slate-100 text-slate-600";
 
   return (
     <tr
       onClick={() => onSelect(machine)}
       className="hover:bg-slate-50 cursor-pointer border-b border-slate-100 transition-colors"
     >
-      <td className="px-6 py-4 font-medium text-slate-700">#{machine.uid}</td>
-      <td className="px-6 py-4 text-slate-500">{machine.type} Variant</td>
+      <td className="px-6 py-4 font-medium text-slate-700 whitespace-nowrap">#{machine.uid}</td>
+      <td className="px-6 py-4 text-slate-500 whitespace-nowrap">{machine.type} Variant</td>
       <td className="px-6 py-4">
         <div className="flex items-center gap-2">
           <Thermometer className="w-4 h-4 text-slate-400" />
-          <span className="text-slate-600">
+          <span className="text-slate-600 whitespace-nowrap">
             {machine.processTemp.toFixed(2)} K
           </span>
         </div>
@@ -69,12 +71,12 @@ const MachineRow = ({ machine, onSelect }) => {
       <td className="px-6 py-4">
         <div className="flex items-center gap-2">
           <Zap className="w-4 h-4 text-slate-400" />
-          <span className="text-slate-600">{machine.rpm.toFixed(2)} RPM</span>
+          <span className="text-slate-600 whitespace-nowrap">{machine.rpm.toFixed(2)} RPM</span>
         </div>
       </td>
       <td className="px-6 py-4">
         <span
-          className={`px-3 py-1 rounded-full text-xs font-semibold ${statusColor}`}
+          className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${statusColor}`}
         >
           {machine.status}
         </span>
@@ -83,7 +85,7 @@ const MachineRow = ({ machine, onSelect }) => {
         <div className="w-full bg-slate-200 rounded-full h-2 max-w-[80px]">
           <div
             className={`h-2 rounded-full ${
-              machine.risk > 70
+              machine.risk > 60
                 ? "bg-rose-500"
                 : machine.risk > 30
                 ? "bg-amber-500"
@@ -92,8 +94,8 @@ const MachineRow = ({ machine, onSelect }) => {
             style={{ width: `${machine.risk}%` }}
           ></div>
         </div>
-        <span className="text-xs text-slate-400 mt-1 block">
-          {machine.risk}% Risk
+        <span className="text-xs text-slate-400 mt-1 block whitespace-nowrap">
+          {machine.risk === null ? "Prediksi n/a" : `${machine.risk}% Risk`}
         </span>
       </td>
       <td className="px-6 py-4 text-right">
@@ -113,12 +115,13 @@ const DashboardContent = ({
   const avgTempDisplay = `${dashboardStats.avgTempCurrent.toFixed(1)} K`;
   const tempTrendDisplay = `${dashboardStats.tempTrendPct >= 0 ? "+" : ""}${dashboardStats.tempTrendPct.toFixed(1)}%`;
   const criticalCountDisplay = dashboardStats.criticalCount.toString();
-  const healthyScoreDisplay = `${dashboardStats.healthyScore.toFixed(0)}%`;
+  const healthyScoreDisplay =
+    dashboardStats.healthyScore === null ? "n/a" : `${dashboardStats.healthyScore.toFixed(0)}%`;
 
   return (
     <>
       {/* Top Stats Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 @md:grid-cols-2 @5xl:grid-cols-4 gap-6 mb-8">
         <StatCard
           title="Total Machines"
           value={machines.length.toString()}
@@ -153,9 +156,9 @@ const DashboardContent = ({
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 @5xl:grid-cols-3 gap-8">
         {/* Left Col: Charts + table */}
-        <div className="lg:col-span-2 space-y-8">
+        <div className="@5xl:col-span-2 space-y-8 min-w-0">
           <div className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
             <div className="flex justify-between items-center mb-6">
               <div>
@@ -363,6 +366,12 @@ const DashboardContent = ({
                     peningkatan risiko ({selectedMachine.risk}
                     %). Jadwalkan pemeriksaan komponen dan evaluasi trend
                     dalam 24–48 jam ke depan.
+                  </>
+                ) : selectedMachine.risk === null ? (
+                  <>
+                    ℹ️ <strong>Prediksi tidak tersedia:</strong> model LSTM
+                    gagal dimuat, jadi risiko mesin ini belum bisa dihitung.
+                    Cek console browser untuk detail error.
                   </>
                 ) : (
                   <>
